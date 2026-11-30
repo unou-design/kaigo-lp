@@ -1,0 +1,41 @@
+# 毎朝、介護LP（unou.design/kaigo/）の前日の閲覧状況を GA4 から集計して Slack に投稿する
+#
+# 事前に GitHub の Settings → Secrets and variables → Actions に登録するもの
+#   GA4_PROPERTY_ID   … GA4 のプロパティID（数字だけ）
+#   GA4_SA_KEY        … GA4 を閲覧できるサービスアカウントの JSON キー（ファイルの中身を丸ごと）
+#   SLACK_WEBHOOK_URL … 投稿先チャンネルの Incoming Webhook URL
+# どれかが未登録のあいだは、何もせずに終わる
+name: Daily report to Slack
+
+on:
+  schedule:
+    - cron: "47 23 * * *"   # 毎日 8:47（日本時間）
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        id: check
+        env:
+          A: ${{ secrets.GA4_PROPERTY_ID }}
+          B: ${{ secrets.GA4_SA_KEY }}
+          C: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "$A" ] && [ -n "$B" ] && [ -n "$C" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "Secrets が未登録のためスキップします"; fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ok == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+      - name: Post report
+        if: steps.check.outputs.ok == 'true'
+        env:
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          pip install -q google-auth requests
+          python report/ga4_daily_report.py

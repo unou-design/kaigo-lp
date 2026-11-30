@@ -75,3 +75,4 @@ jobs:
             README.md
             wf/**
             .nojekyll
+            report/**
